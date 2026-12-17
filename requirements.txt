@@ -1,0 +1,4 @@
+# Install into vendor/ with KiCad's Python:
+#   "C:\Program Files\KiCad\10.0\bin\python.exe" -m pip install --target vendor -r requirements.txt
+kicad-python==0.9.2
+jsonschema==4.26.0

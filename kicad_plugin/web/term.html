@@ -1,0 +1,104 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<link rel="stylesheet" href="xterm.css">
+<style>
+  html, body { margin: 0; height: 100%; background: #1e1e1e; overflow: hidden; }
+  #t { position: absolute; inset: 4px; }
+  #drop { position: absolute; inset: 0; display: none; align-items: center; justify-content: center;
+          background: rgba(40, 120, 220, 0.25); color: #fff; font: 16px Segoe UI, sans-serif;
+          border: 2px dashed #6af; pointer-events: none; z-index: 10; }
+</style>
+</head>
+<body>
+<div id="t"></div>
+<div id="drop">Drop to attach</div>
+<script src="xterm.js"></script>
+<script src="addon-fit.js"></script>
+<script>
+  function post(o) {
+    try { window.kc.postMessage(JSON.stringify(o)); } catch (e) {}
+  }
+  const term = new Terminal({
+    cursorBlink: true,
+    fontFamily: "Cascadia Mono, Consolas, monospace",
+    fontSize: 13,
+    scrollback: 10000,
+    allowProposedApi: true,
+    theme: { background: "#1e1e1e" }
+  });
+  const fit = new FitAddon.FitAddon();
+  term.loadAddon(fit);
+  term.open(document.getElementById("t"));
+  function doFit() {
+    try { fit.fit(); } catch (e) {}
+    post({ t: "size", cols: term.cols, rows: term.rows });
+  }
+  window.addEventListener("resize", doFit);
+  new ResizeObserver(doFit).observe(document.getElementById("t"));
+  term.onData(d => post({ t: "in", d: d }));
+  window.kcWrite = function (s) { term.write(s); };
+  window.kcFocus = function () { term.focus(); };
+  window.kcFont = function (delta) {
+    term.options.fontSize = Math.max(8, Math.min(28, term.options.fontSize + delta));
+    doFit();
+  };
+
+  term.attachCustomKeyEventHandler(ev => {
+    const shiftEnter = ev.key === "Enter" && ev.shiftKey && !ev.ctrlKey && !ev.altKey;
+    if (ev.type !== "keydown") return !shiftEnter;
+    const k = ev.key.toLowerCase();
+    // Shift+Enter: newline in the prompt (Claude Code takes ESC+CR as "insert newline")
+    if (shiftEnter) { post({ t: "in", d: "\x1b\r" }); ev.preventDefault(); return false; }
+    // Ctrl+V / Ctrl+Shift+V: host pastes text, or saves a clipboard image and pastes its path
+    if (ev.ctrlKey && k === "v") { post({ t: "paste" }); ev.preventDefault(); return false; }
+    // Ctrl+C copies when text is selected (otherwise it goes to claude as an interrupt)
+    if (ev.ctrlKey && k === "c" && term.hasSelection()) {
+      post({ t: "copy", d: term.getSelection() }); term.clearSelection(); ev.preventDefault(); return false;
+    }
+    if (ev.ctrlKey && (k === "=" || k === "+")) { kcFont(1); return false; }
+    if (ev.ctrlKey && k === "-") { kcFont(-1); return false; }
+    return true;
+  });
+  document.addEventListener("contextmenu", e => {
+    e.preventDefault();
+    if (term.hasSelection()) { post({ t: "copy", d: term.getSelection() }); term.clearSelection(); }
+    else post({ t: "paste" });
+  });
+
+  // drag and drop: the browser hides real paths, so send the file contents; the host saves a copy
+  const drop = document.getElementById("drop");
+  let depth = 0;
+  document.addEventListener("dragenter", e => { e.preventDefault(); depth++; drop.style.display = "flex"; });
+  document.addEventListener("dragleave", e => { depth = Math.max(0, depth - 1); if (!depth) drop.style.display = "none"; });
+  document.addEventListener("dragover", e => { e.preventDefault(); e.dataTransfer.dropEffect = "copy"; });
+  document.addEventListener("drop", async e => {
+    e.preventDefault(); depth = 0; drop.style.display = "none";
+    const files = [...e.dataTransfer.files];
+    if (!files.length) {
+      const txt = e.dataTransfer.getData("text/plain");
+      if (txt) post({ t: "droptext", d: txt });
+      return;
+    }
+    for (const f of files) {
+      if (f.size > 200 * 1024 * 1024) { term.write("\r\n[skipped " + f.name + ": over 200 MB]\r\n"); continue; }
+      const buf = new Uint8Array(await f.arrayBuffer());
+      const CH = 1 << 20;
+      const id = Date.now() + "_" + Math.random().toString(36).slice(2);
+      for (let i = 0; i < buf.length || i === 0; i += CH) {
+        let s = "";
+        const part = buf.subarray(i, i + CH);
+        for (let j = 0; j < part.length; j += 0x8000) s += String.fromCharCode.apply(null, part.subarray(j, j + 0x8000));
+        post({ t: "dropchunk", id: id, name: f.name, data: btoa(s), last: i + CH >= buf.length });
+        if (!buf.length) break;
+      }
+    }
+  });
+
+  doFit();
+  term.focus();
+  post({ t: "ready", cols: term.cols, rows: term.rows });
+</script>
+</body>
+</html>

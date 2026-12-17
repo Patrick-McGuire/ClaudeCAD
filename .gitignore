@@ -1,0 +1,7 @@
+__pycache__/
+*.pyc
+*.log
+*.bak
+*.bak_*
+vendor/
+kicad_plugin/vendor/
