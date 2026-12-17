@@ -5,3 +5,4 @@ __pycache__/
 *.bak_*
 vendor/
 kicad_plugin/vendor/
+kicad-training-logs/

@@ -46,7 +46,8 @@ Register it for a Claude Code session with e.g.
 ## Self-update
 
 KiCad loads the pane straight from `kicad_plugin/` here, through a 10-line loader at
-`%USERPROFILE%\OneDrive\Documents\KiCad\10.0\scripting\plugins\kicad_claude\__init__.py`. So editing the files in this
+`<Documents>\KiCad\10.0\scripting\plugins\kicad_claude\__init__.py` (KiCad's documents folder, which follows your
+Windows Documents location). So editing the files in this
 folder is the whole update:
 - `kb.py` changes are live on the next tool call, because the MCP server reloads it every call.
 - Anything else (pane UI, MCP tool list, `prompt.md`) takes effect on **Reload**, the pane button, or the `pane_reload`

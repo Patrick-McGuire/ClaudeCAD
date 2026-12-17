@@ -4,7 +4,7 @@ Start (from the Claude pane's kicad_inproc, or KiCad's scripting console):
     exec(open(os.path.expanduser(r"~/Documents/Software/ClaudeCAD/kicad_plugin/action_logger.py")).read()); start()
 Stop:  stop()   (or builtins._claude_action_logger.stop())      (KiCad closing also ends it; the log is flushed line by line)
 
-Writes ~/Documents/kicad-training-logs/<board>_<YYYYmmdd-HHMMSS>/:
+Writes ~/Documents/Software/ClaudeCAD/kicad-training-logs/<board>_<YYYYmmdd-HHMMSS>/ (gitignored):
   events.jsonl      one JSON object per line, "t" = unix time:
                       input     mouse buttons / double-clicks / wheel, drags (<=10 Hz), keys, menu commands,
                                 dialog buttons; each with the status bar state (cursor X/Y in board mm, zoom,
@@ -20,7 +20,7 @@ Writes ~/Documents/kicad-training-logs/<board>_<YYYYmmdd-HHMMSS>/:
 """
 import wx, pcbnew, os, json, time, shutil, hashlib, builtins
 
-LOGROOT = os.path.join(os.path.expanduser("~"), "Documents", "kicad-training-logs")
+LOGROOT = os.path.join(os.path.expanduser("~"), "Documents", "Software", "ClaudeCAD", "kicad-training-logs")
 
 
 def _mm(v): return round(pcbnew.ToMM(v), 4)
