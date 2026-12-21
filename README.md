@@ -32,9 +32,29 @@ set PY="C:\Program Files\KiCad\10.0\bin\python.exe"
 | `shot` | screenshot of the PCB editor window |
 | `action NAME` | run a KiCad tool action |
 | `py CODE` | run a kipy snippet against the live board (`b`, `fps`, `commit()` ... pre-bound; MCP: `kicad_python`) |
+| `autoroute [--board F]` / `autoroute-status OUT` / `autoroute-apply OUT` | offline auto-router on a copy of the board (see below) |
 
 Notes: KiCad answers "busy" while the user is mid-drag; commands retry for a few seconds. `move` refuses locked
 footprints unless `--force`.
+
+## Auto-router (pnr/)
+
+`pnr/` is an offline place-and-route engine (routing only; placement is kept) plus a toolbox an agent uses to repair
+and polish its copper. It runs in its own Python environment (numpy, scipy, shapely, numba; see
+`pnr/requirements.txt`), on copies of the board files, with `kicad-cli` and KiCad's `pcbnew` Python for
+extraction, zone refill and DRC:
+
+```
+python -m venv .venv-pnr
+.venv-pnr\Scripts\pip install -r pnr/requirements.txt
+.venv-pnr\Scripts\python -m pnr route path\to\board.kicad_pcb out\
+```
+
+From the pane, `kicad_autoroute` starts it on a copy of the open board (nothing is saved) and
+`kicad_autoroute_status` reports the result. The experimental `kicad_autoroute_apply` adds the routed copper to the
+live board as one undo step. KiCad is auto-detected (newest install) or set with `PNR_KICAD_BIN`. The engine was
+validated on KiCad 9; KiCad 10 support is partial. Details, limitations and what's left for KiCad 10 are in
+[pnr/README.md](pnr/README.md).
 
 ## mcp_server.py
 
@@ -76,4 +96,5 @@ SWIG plugins still work in KiCad 10 but are expected to be removed in KiCad 11; 
 ## License
 
 Copyright (C) 2026 Patrick McGuire. ClaudeCAD is free software under the GNU General Public License v3.0; see
-[LICENSE](LICENSE). Bundled third-party files keep their own MIT licenses; see [THIRD_PARTY.md](THIRD_PARTY.md).
+[LICENSE](LICENSE). Bundled third-party files keep their own MIT licenses; see [THIRD_PARTY.md](THIRD_PARTY.md),
+which also lists the auto-router's Python dependencies (installed from PyPI, not bundled).

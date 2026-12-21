@@ -455,6 +455,72 @@ def cmd_shot(a):
     return {"png": shot.capture(a.out, a.title)}
 
 
+# ---------------------------------------------------------------- autorouter (offline engine in pnr/)
+def cmd_autoroute(a):
+    """start the PnR engine on a copy of a board: the live board (written with its project to a temp folder; the
+    user's files are not touched) or --board FILE.  Runs detached; poll with autoroute-status."""
+    import autoroute
+    if a.board:
+        pcb = a.board
+    else:
+        k, b = connect()
+        tmp, pcb, src = live_project_copy(b)
+    job = autoroute.start(pcb, a.out, finish_min=a.finish_min, seed=a.seed, iters=a.iters, sets=a.set)
+    return {"started": True, "out": job["out"], "pid": job["pid"], "board_copy": pcb,
+            "next": "autoroute-status %s (kicad_autoroute_status); the routed board copy lands in <out>/board" % job["out"]}
+
+
+def cmd_autoroute_status(a):
+    import autoroute
+    return autoroute.status(a.out)
+
+
+def cmd_autoroute_apply(a):
+    """add a finished job's tracks and vias to the LIVE board as one undo step (EXPERIMENTAL; nothing is saved).
+    The engine routes from scratch, so a board that still has tracks / vias needs replace=true (deletes them in the
+    same undo step).  dry_run (default) only reports what would change.  Refill zones afterwards."""
+    import autoroute
+    r = autoroute.load_route(a.out)
+    k, b = connect()
+    nets = {n.name: n for n in b.get_nets()}
+    missing = sorted({x["net"] for x in r["segments"] + r["vias"] if x["net"] not in nets})
+    old = [t for t in b.get_tracks()] + [v for v in b.get_vias()]
+    rep = {"segments": len(r["segments"]), "vias": len(r["vias"]), "existing_copper_items": len(old),
+           "unknown_nets": missing[:20]}
+    if missing:
+        rep["error"] = "route.json has nets this board does not have: wrong board or the netlist changed"
+        return rep
+    if old and not a.replace:
+        rep["error"] = "the board still has %d tracks / vias: pass replace=true to swap them for the routed copper" % len(old)
+        return rep
+    if a.dry_run:
+        rep["dry_run"] = True
+        return rep
+    items = []
+    for s in r["segments"]:
+        t = Track()
+        t.start, t.end = v2(*s["a"]), v2(*s["b"])
+        t.width = from_mm(s["w"])
+        t.layer = layer_id(s["layer"])
+        t.net = nets[s["net"]]
+        items.append(t)
+    for v in r["vias"]:
+        t = Via()
+        t.position = v2(v["x"], v["y"])
+        t.diameter = from_mm(v["d"])
+        t.drill_diameter = from_mm(v["drill"])
+        t.net = nets[v["net"]]
+        items.append(t)
+
+    def do():
+        if old:
+            b.remove_items(old)
+        return b.create_items(items)
+    made = commit(b, "autoroute (%d tracks, %d vias)" % (len(r["segments"]), len(r["vias"])), do)
+    rep.update(applied=len(made), removed=len(old), next="refill zones (kicad_refill_zones), then kicad_drc")
+    return rep
+
+
 # ---------------------------------------------------------------- CLI
 def build_parser():
     p = argparse.ArgumentParser(prog="kb", description=__doc__.split("\n")[0])
@@ -493,6 +559,16 @@ def build_parser():
     q.set_defaults(fn=cmd_py)
     q = s.add_parser("shot", help="screenshot of the PCB editor window"); q.add_argument("--out")
     q.add_argument("--title", default="PCB Editor"); q.set_defaults(fn=cmd_shot)
+    q = s.add_parser("autoroute", help="route a copy of the live board (or --board FILE) with the offline engine")
+    q.add_argument("--board"); q.add_argument("--out"); q.add_argument("--finish-min", type=float, default=10.0)
+    q.add_argument("--seed", type=int, default=0); q.add_argument("--iters", type=int, default=40)
+    q.add_argument("--set", action="append", help="engine setup override key=json"); q.set_defaults(fn=cmd_autoroute)
+    q = s.add_parser("autoroute-status", help="state / report of an autoroute job"); q.add_argument("out")
+    q.set_defaults(fn=cmd_autoroute_status)
+    q = s.add_parser("autoroute-apply", help="EXPERIMENTAL: add a job's copper to the live board (one undo step)")
+    q.add_argument("out"); q.add_argument("--replace", action="store_true")
+    q.add_argument("--apply", dest="dry_run", action="store_false", help="really apply (default: dry run)")
+    q.set_defaults(fn=cmd_autoroute_apply)
     return p
 
 

@@ -75,6 +75,12 @@ Appearance panel objects, display options, preference pages, dialogs. It moves t
   into the prompt.
 - Ctrl+V pastes text, or saves a clipboard image and pastes its path.
 
+**Auto-router (`kicad_autoroute`, `kicad_autoroute_status`, `kicad_autoroute_apply`).** Use it only when the user asks
+for auto-routing. It routes a copy of the open board from scratch (all existing tracks are replaced) and runs
+detached, often for many minutes. Tell the user the job folder, check it with `kicad_autoroute_status`, and offer the
+routed copy (`<out>\board\`) or `kicad_autoroute_apply` (dry run first; `replace=true` only after the user agrees).
+Details: `{BRIDGE}\pnr\README.md`.
+
 **Also available.** The same board commands exist as a CLI:
 `"C:\Program Files\KiCad\10.0\bin\python.exe" {BRIDGE}\kb.py <cmd>`.
 Run it with no arguments for help. It also has `svg` (vector export of the live board).

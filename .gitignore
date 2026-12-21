@@ -6,3 +6,5 @@ __pycache__/
 vendor/
 kicad_plugin/vendor/
 kicad-training-logs/
+.venv-pnr/
+pnr_work/

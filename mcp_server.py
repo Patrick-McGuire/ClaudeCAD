@@ -91,6 +91,24 @@ TOOLS = {
                   "selects another KiCad window (e.g. a dialog title); default 'PCB Editor'.",
                   S({"action": STR, "x": NUM, "y": NUM, "button": STR, "double": BOOL, "combo": STR, "text": STR,
                      "name": STR, "title": STR}, ["action"]), None),
+    "kicad_autoroute": ("Auto-route a COPY of the board with the offline PnR engine (pnr/): the live board (written with "
+                        "its project to a temp folder; nothing is saved) or `board` = a .kicad_pcb path. All existing "
+                        "tracks / vias / fills are stripped and the board is routed from scratch at its own rules, then "
+                        "judged by KiCad DRC. Runs detached (minutes to hours: finish_min bounds the finisher stage); "
+                        "returns the job's `out` folder. Poll kicad_autoroute_status. Needs the engine's Python "
+                        "(CLAUDECAD_PNR_PYTHON or .venv-pnr; see pnr/README.md). set = engine setup overrides "
+                        "['key=json', ...].",
+                        S({"board": STR, "out": STR, "finish_min": NUM, "seed": NUM, "iters": NUM,
+                           "set": {"type": "array", "items": STR}}), lambda a: kb.cmd_autoroute(a)),
+    "kicad_autoroute_status": ("State of an autoroute job (running / finished / failed): legal or not, DRC errors, "
+                               "unconnected, routed board copy path, route.json path, log tail.",
+                               S({"out": STR}, ["out"]), lambda a: kb.cmd_autoroute_status(a)),
+    "kicad_autoroute_apply": ("EXPERIMENTAL: add a finished autoroute job's tracks and vias to the LIVE board as one "
+                              "undo step (nothing is saved). dry_run (default true) only reports. A board that still "
+                              "has tracks / vias needs replace=true (they are removed in the same undo step): ask the "
+                              "user first. Refill zones and run kicad_drc afterwards.",
+                              S({"out": STR, "dry_run": BOOL, "replace": BOOL}, ["out"]),
+                              lambda a: kb.cmd_autoroute_apply(a)),
     "kicad_screenshot": ("Screenshot of the PCB editor window (returned as an image).", S(), None),
     "kicad_render": ("3D render of the live board (returned as an image). side: top/bottom/front/back/left/right.",
                      S({"side": STR, "zoom": NUM}), None),
@@ -101,11 +119,13 @@ TOOL_FN = {"kicad_status": "cmd_status", "kicad_selection": "cmd_sel", "kicad_fo
            "kicad_move_footprint": "cmd_move", "kicad_flip_footprint": "cmd_flip", "kicad_add_track": "cmd_track",
            "kicad_add_via": "cmd_via", "kicad_delete": "cmd_delete", "kicad_select": "cmd_select",
            "kicad_clear_selection": "cmd_clear", "kicad_refill_zones": "cmd_refill", "kicad_drc": "cmd_drc",
-           "kicad_run_action": "cmd_action", "kicad_python": "cmd_py"}
+           "kicad_run_action": "cmd_action", "kicad_python": "cmd_py", "kicad_autoroute": "cmd_autoroute",
+           "kicad_autoroute_status": "cmd_autoroute_status", "kicad_autoroute_apply": "cmd_autoroute_apply"}
 
 DEFAULTS = {"dx": 0, "dy": 0, "to": None, "rot": None, "drot": None, "force": False, "width": 0.25, "layer": "F.Cu",
             "net": None, "dia": 0.6, "drill": 0.3, "match": None, "full": False, "parity": False, "side": "top",
-            "zoom": 1.0, "w": 1600, "h": 1200, "out": None, "title": "PCB Editor", "layers": None, "code": ""}
+            "zoom": 1.0, "w": 1600, "h": 1200, "out": None, "title": "PCB Editor", "layers": None, "code": "",
+            "board": None, "finish_min": 10.0, "seed": 0, "iters": 40, "set": None, "dry_run": True, "replace": False}
 
 
 def viewer_post(item):

@@ -1,0 +1,9 @@
+# The PnR engine's own Python environment (NOT KiCad's Python, NOT vendor/). Python 3.11+; tested with 3.12.
+#   python -m venv .venv-pnr
+#   .venv-pnr\Scripts\pip install -r pnr/requirements.txt          (Linux / macOS: .venv-pnr/bin/pip)
+# KiCad itself (kicad-cli + its Python with pcbnew) is found separately: see pnr/paths.py.
+numpy>=2.0          # tested 2.5.5   BSD-3-Clause
+scipy>=1.9          # tested 1.18.1  BSD-3-Clause (scipy.optimize.milp, which bundles HiGHS: MIT)
+shapely>=2.0        # tested 2.2.0   BSD-3-Clause (bundles GEOS: LGPL-2.1)
+numba>=0.60         # tested 0.68.1  BSD-2-Clause (llvmlite: BSD-2-Clause, bundles LLVM: Apache-2.0 with LLVM exception)
+matplotlib>=3.7     # tested 3.11.2  matplotlib licence (PSF-based, BSD-style); only for PNG renders (toolbox render, plot.py)
